@@ -43,7 +43,8 @@ Configuration JSON is stored in the XDG configuration directory. History is upda
 | `render.py`, `surface.py` | Separate GL context, RGBA framebuffer, parameter write/readback, physics, and real pixels. |
 | `workers.py` | Spawn subprocesses, Pipe and single-frame shared buffers; the main process polls, requests and reaps workers. |
 | `gui.py`, `widgets.py` | Coordinate state, parameter controls, canvas, and user interactions. Devices start only through explicit buttons. |
-| `phone.py` | Dedicated loopback metadata checks, QProcess lifecycle, explicit authorization. |
+| `phone.py` | Linux-only loopback metadata checks, QProcess lifecycle, explicit authorization; disabled on Windows. |
+| `platform_support.py` | Platform detection, camera indices, graphical session and configuration paths; no device access. |
 | `obs_source.py` | Publish rendered RGBA only through loopback HTTP, with frame sequence, expiry clearing and Host/Origin checks. |
 | `*_profile`, `*_preferences`, `model_history`, `render_quality` | Validate local settings, atomically write configuration, provide defaults and resets. |
 

@@ -73,6 +73,7 @@ class TrackingTests(unittest.TestCase):
         self.assertGreater(resting["ParamEyeROpen"], .99)
 
 
+@patch("facecapture.platform_support.platform_name", new=lambda: "linux")
 @patch("facecapture.workers.Detector")
 class CameraTests(unittest.TestCase):
     """The detector and its cv2 attribute are always mocks."""

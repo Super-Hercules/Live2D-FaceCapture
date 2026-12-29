@@ -1,5 +1,8 @@
 """User-controlled USB phone camera bridge. No image reads or background startup."""
-import fcntl
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
 import os
 from pathlib import Path
 import shutil
@@ -9,6 +12,7 @@ from time import monotonic
 from PySide6.QtCore import QObject, QProcess, QTimer, Signal, Slot
 
 from .assets import Problem
+from .platform_support import is_linux
 
 DEVICE = Path("/dev/video42")
 CARD = "Live2D Phone Camera"
@@ -26,8 +30,14 @@ SCRCPY_ARGS = (
 SETUP_ARGS = ("video_nr=42", "card_label=Live2D Phone Camera", "exclusive_caps=1")
 
 
+def phone_supported():
+    return is_linux() and fcntl is not None
+
+
 def probe():
     """Query driver metadata only, never read frames or start streaming."""
+    if not phone_supported():
+        raise Problem("USB 手机桥接仅在 Linux 支持；请选择已安装的系统虚拟摄像头。")
     if not DEVICE.exists():
         return "missing"
     try:
@@ -79,6 +89,9 @@ class PhoneBridge(QObject):
 
     def start(self):
         if self.active:
+            return
+        if not phone_supported():
+            self.fail("USB 手机桥接仅在 Linux 支持；请选择已安装的系统虚拟摄像头。")
             return
         try:
             scrcpy = shutil.which("scrcpy")

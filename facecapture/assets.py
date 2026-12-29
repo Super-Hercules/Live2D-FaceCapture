@@ -5,6 +5,8 @@ from importlib.machinery import PathFinder
 from importlib.util import find_spec
 from pathlib import Path
 
+from .platform_support import is_windows
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "models/default/portrait.model3.json"
 DEFAULT_TASK = ROOT / "models/face_landmarker.task"
@@ -27,8 +29,9 @@ def available(name):
 
 
 def driver():
-    value = os.getenv("LIVE2D_GL") or ("pygame" if available("pygame") else "egl")
+    value = os.getenv("LIVE2D_GL") or ("pygame" if is_windows() or available("pygame") else "egl")
     require(value in ("pygame", "egl"), "LIVE2D_GL 只支持 pygame 或 egl")
+    require(not is_windows() or value == "pygame", "Windows 使用 pygame-ce/WGL 后端；请设置 LIVE2D_GL=pygame")
     return value
 
 
@@ -51,9 +54,14 @@ def inspect_model(path: Path):
     require(data.get("Version") == 3 and isinstance(refs, dict), "模型需要 Cubism 3 文件引用")
 
     def local(name):
-        require(isinstance(name, str) and name and ":" not in name and "\\" not in name
-                and "\x00" not in name and not Path(name).is_absolute()
-                and ".." not in Path(name).parts, "模型引用必须是目录内的相对路径")
+        require(isinstance(name, str) and name and ":" not in name
+                and "\x00" not in name, "模型引用必须是目录内的相对路径")
+        # Windows-authored model references may use either separator.
+        if is_windows():
+            name = name.replace("\\", "/")
+        require("\\" not in name and not Path(name).is_absolute()
+                and not name.startswith("/") and ".." not in Path(name).parts,
+                "模型引用必须是目录内的相对路径")
         asset = (path.parent / name).resolve()
         require(asset.is_relative_to(path.parent) and asset.is_file() and asset.stat().st_size,
                 "模型引用文件缺失、为空或越界")

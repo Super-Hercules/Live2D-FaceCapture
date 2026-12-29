@@ -1,7 +1,10 @@
-# CPython 3.12 (Linux x86_64); install in a dedicated virtual environment.
+# CPython 3.12 (Linux/Windows x86_64); install in a dedicated virtual environment.
 PySide6-Essentials>=6.8,<7
 numpy>=2,<3
 mediapipe==0.10.32
 # MediaPipe depends on opencv-contrib-python; do not install a second cv2 wheel.
 opencv-contrib-python>=4.12,<5
 PyOpenGL>=3.1.10,<5
+
+# Desktop OpenGL context on Windows; Linux may use EGL without pygame-ce.
+pygame-ce>=2.5,<3; sys_platform == "win32"

@@ -20,7 +20,8 @@ from .parameter_locks import ConditionalLocks, load_rules, save_rules
 from .lock_dialog import LockDialog
 from .model_history import (choices, display_name, model_path, read_history, remember, write_history)
 from .obs_source import ObsSource
-from .phone import PhoneBridge
+from .phone import PhoneBridge, phone_supported
+from .platform_support import camera_ids, camera_label
 from .mouth_presets import POSES, pose
 from .render import SIZE, missing_message
 from .render_quality import OPTIONS, size_for, load_quality, save_quality
@@ -30,9 +31,8 @@ from .workers import ROTATIONS, RenderWorker, Worker, capture
 
 
 def device_ids():
-    """List V4L2 names only. Do not probe, read or open a camera."""
-    return sorted(int(p.name[5:]) for p in Path("/dev").glob("video[0-9]*")
-                  if p.name[5:].isdigit() and int(p.name[5:]) <= 255)
+    """Enumerate names or candidate indices without opening a camera."""
+    return camera_ids()
 
 
 def fps(stamps, now):
@@ -206,7 +206,7 @@ class Window(QWidget):
         row.addWidget(self.mirror)
         box.addLayout(row)
         row = QHBoxLayout()
-        row.addWidget(label("/dev/video"))
+        row.addWidget(label(camera_label()))
         self.devices = QComboBox()
         self.devices.setEditable(True)
         self.devices.setValidator(QIntValidator(0, 255, self.devices))
@@ -225,8 +225,11 @@ class Window(QWidget):
         self.phone_button = QPushButton("连接手机摄像头")
         self.phone_button.setToolTip("通过 USB 启动 Android 前置摄像头并自动开始面捕，不采集音频。再次点击断开。")
         self.phone_button.clicked.connect(self.toggle_phone)
+        if not phone_supported():
+            self.phone_button.setEnabled(False)
+            self.phone_button.setToolTip("此平台请通过已安装的系统虚拟摄像头手动接入手机画面。")
         row.addWidget(self.phone_button)
-        self.phone_status = label("手机摄像头未连接")
+        self.phone_status = label("手机摄像头未连接" if phone_supported() else "USB 手机桥接仅支持 Linux；Windows 可手动选择系统虚拟摄像头。")
         self.phone_status.setWordWrap(True)
         row.addWidget(self.phone_status, 1)
         box.addLayout(row)
@@ -474,6 +477,8 @@ class Window(QWidget):
         self.alpha_status.clear()
 
     def toggle_phone(self):
+        if not phone_supported():
+            return
         if self.phone.active:
             self.stop_camera()
         elif self.ready and not self.camera and not self.retiring:
@@ -498,7 +503,7 @@ class Window(QWidget):
     def buttons(self, active):
         pending = self.phone.active and not self.phone.ready
         self.phone_button.setText("断开手机摄像头" if self.phone.active else "连接手机摄像头")
-        self.phone_button.setEnabled(not self.closing and (self.phone.active or
+        self.phone_button.setEnabled(phone_supported() and not self.closing and (self.phone.active or
                                          (self.ready and not active and not self.retiring)))
         self.quality_picker.setEnabled(self.ready and not active and not pending and not self.retiring)
         self.devices.setEnabled(not active and not pending)

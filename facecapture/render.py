@@ -9,6 +9,7 @@ from .assets import Problem, available, driver, inspect_model, require
 from .mapping import NEUTRAL, OPTIONAL_LIPS
 from .idle import SECONDARY
 from .surface import Surface
+from .platform_support import is_windows
 
 SIZE = (768, 768)
 
@@ -89,6 +90,7 @@ class Renderer:
         self.size = size
         self.surface = Surface()
         self.lib = self.rig = None
+        self.dll_directory = None
         self.stage = "模型检查"
 
     def load(self, path):
@@ -96,9 +98,13 @@ class Renderer:
         self.stage = "导入 live2d-py"
         if root := os.environ.get("LIVE2D_RUNTIME"):
             sys.path.insert(0, root)
+            if is_windows() and hasattr(os, "add_dll_directory"):
+                self.dll_directory = os.add_dll_directory(os.path.abspath(root))
         require(available("live2d"), "找不到 live2d-py，请检查 LIVE2D_PYTHON 或 LIVE2D_RUNTIME")
         require(available("OpenGL"), "缺少 PyOpenGL")
         backend = driver()
+        if is_windows():
+            os.environ["PYOPENGL_PLATFORM"] = "win32"
         lib = import_module("live2d")
         check_api(lib, "init glInit Model clearBuffer dispose")
         lib.init()
@@ -130,4 +136,9 @@ class Renderer:
             if self.lib:
                 self.lib.dispose()
         finally:
-            self.surface.close()
+            try:
+                self.surface.close()
+            finally:
+                if self.dll_directory is not None:
+                    self.dll_directory.close()
+                    self.dll_directory = None

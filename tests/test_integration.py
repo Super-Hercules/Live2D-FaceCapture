@@ -3,6 +3,7 @@ from contextlib import contextmanager, closing
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 from time import monotonic, sleep
 import unittest
@@ -11,6 +12,7 @@ from unittest.mock import patch
 from facecapture.assets import ROOT
 from facecapture.detector import features
 from facecapture.mapping import NEUTRAL
+from facecapture.platform_support import is_windows
 from facecapture.workers import RenderWorker
 from tests.test_detector import result_for
 from tests.test_render import fake_model
@@ -28,7 +30,7 @@ except ImportError:
 @contextmanager
 def mock_runtime():
     with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, LIVE2D_RUNTIME=tmp,
-                                                          LIVE2D_GL="egl", LIBGL_ALWAYS_SOFTWARE="1"):
+                                                          LIVE2D_GL="pygame" if is_windows() else "egl", LIBGL_ALWAYS_SOFTWARE="1"):
         (Path(tmp) / "live2d.py").write_text("from tests.gl_double import *\n")
         yield fake_model(tmp)
 
@@ -50,7 +52,7 @@ def stalled_source(pipe, device, task, rotation=0):
 class IntegrationTests(unittest.TestCase):
     def test_check_cli_relative_path_no_camera(self):
         with mock_runtime() as model:
-            result = subprocess.run([ROOT / "start.sh", "--check", "--model", model.name],
+            result = subprocess.run([sys.executable, "-B", ROOT / "main.py", "--check", "--model", model.name],
                                     cwd=model.parent, capture_output=True, text=True, timeout=30)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("19/19", result.stdout)

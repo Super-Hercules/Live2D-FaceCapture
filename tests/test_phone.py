@@ -10,7 +10,7 @@ from unittest.mock import patch
 from PySide6.QtWidgets import QApplication
 
 from facecapture.assets import Problem
-from facecapture.phone import PhoneBridge, SCRCPY_ARGS, CAP_DEVICE_CAPS, probe
+from facecapture.phone import PhoneBridge, SCRCPY_ARGS, CAP_DEVICE_CAPS, probe, phone_supported
 from tests.test_integration import mock_runtime
 from facecapture.gui import Window
 
@@ -22,6 +22,7 @@ def synthetic_phone(pipe, device, task, rotation):
         sleep(.02)
 
 
+@unittest.skipUnless(phone_supported(), "Linux V4L2 / scrcpy bridge only")
 class PhoneTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

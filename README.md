@@ -4,9 +4,9 @@
 
 > **AIGC 声明：** 本项目由 Dot老师 和 GPT 6.3-Astra 辅助生成、编写与迭代，并结合人工测试、选择和反馈。不是 Live2D 官方产品。对第三方依赖及素材的许可义务不因 AI 辅助而改变。
 
-面向 Linux 的本地 Live2D 面部追踪、角色预览和 OBS 输出工具。通过普通摄像头或 Android 手机前置摄像头，使用 MediaPipe Face Landmarker 提取面部特征，并驱动用户自己的 Cubism 3 模型。
+面向 Linux、兼容 Windows x86-64 的本地 Live2D 面部追踪、角色预览和 OBS 输出工具。通过普通摄像头或 Android 手机前置摄像头，使用 MediaPipe Face Landmarker 提取面部特征，并驱动用户自己的 Cubism 3 模型。
 
-**Local, Linux-first Live2D facial tracking and transparent OBS output.** No cloud face-tracking service is required.
+**Local Live2D facial tracking and transparent OBS output for Linux and Windows (experimental).** No cloud face-tracking service is required.
 
 [许可证](LICENSE) · [架构说明](docs/ARCHITECTURE.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
 
@@ -17,18 +17,18 @@
 - 自然脸校准、镜像、画面四方向旋转，以及表情/虹膜/自适应垂直视线模式，支持分别校准向上和向下。
 - 合成元音姿态预览、自定义自然待机、平滑失跟/恢复、条件参数固定及滞回、记忆和复位。
 - 鼠标拖动、滚轮缩放、复位视图，高分辨率独立渲染（768、1536、2048、3072）。
-- USB 手机摄像头（scrcpy + V4L2 loopback），本地摄像头仍可直接选择。
+- Linux 支持 USB 手机摄像头（scrcpy + V4L2 loopback）；Windows 支持普通摄像头及已安装的系统虚拟摄像头。
 - OBS 透明浏览器源或独立绿幕角色窗口。无需向外部服务上传摄像头帧。
 
 ## 运行环境
 
-已在 Arch Linux x86_64、CPython 3.12、PySide6/Qt 6、OpenGL EGL 环境验证。其他 Linux 发行版需自行核对驱动、Qt 平台插件和 V4L2 支持；Windows/macOS 尚未适配。
+已在 Arch Linux x86_64、CPython 3.12、PySide6/Qt 6、OpenGL EGL 环境验证。Windows x86-64 已完成平台代码适配、依赖解析及模拟回归测试，采用 pygame-ce/WGL、Media Foundation 或 DirectShow；尚未在 Windows 实机上验证图形驱动和摄像头。macOS 暂未适配。
 
 Python 依赖和实际测试版本分别置于 [requirements.txt](requirements.txt) 与 [requirements-tested.txt](requirements-tested.txt)。项目仅发布自有程序源码及合成测试，不附带 Live2D 模型、专有 Cubism Core、Face Landmarker 权重、摄像头记录或第三方二进制。
 
 ### 1. 安装 Python 依赖
 
-在仓库根目录执行（需要 Python 3.12；也可用 uv 创建相同版本的虚拟环境）：
+Linux 在仓库根目录执行（需要 Python 3.12；也可用 uv 创建相同版本的虚拟环境）：
 
 ```bash
 python3.12 -m venv .venv
@@ -38,7 +38,7 @@ python -m pip install -r requirements.txt
 
 依赖包括 PySide6-Essentials（Qt Widgets）、NumPy、OpenCV contrib、MediaPipe 和 PyOpenGL。MediaPipe 已依赖 OpenCV contrib，请勿在同一环境重复安装其他提供 cv2 的 wheel。
 
-系统需具备桌面 OpenGL/EGL 驱动与 Qt 平台插件。默认建议使用 EGL；可选 pygame-ce 后端需要另行安装 `pygame-ce`。以下示例使用 EGL，Wayland 与 X11 桌面请选择适合本机的 Qt 平台。
+系统需具备桌面 OpenGL 驱动与 Qt 平台插件。Linux 推荐 EGL；可选 pygame-ce 后端需要另行安装 `pygame-ce`。Windows 安装 requirements.txt 时会自动安装 pygame-ce，并使用 WGL，不依赖 Linux 的 EGL/V4L2。
 
 ### 2. 准备授权素材和 Cubism 运行时
 
@@ -46,7 +46,7 @@ python -m pip install -r requirements.txt
 - **人脸检测模型**：从 [MediaPipe 官方 Face Landmarker 模型页面](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker#models) 获取完整的 `face_landmarker.task`（需包含关键点、Blendshapes 和变换矩阵）。本项目不重新分发模型权重，下载并遵循对应模型卡和许可。可将文件放在 `models/face_landmarker.task`，或使用 `--task` 指定。
 - **角色素材**：准备自己有权使用的 `*.model3.json` 及同目录的 MOC3、纹理和其他引用文件。路径必须指向本地目录内的相对引用，不支持下载或越界访问。可在 GUI 中导入。
 
-### 3. 检查并启动
+### 3. Linux 检查并启动
 
 ```bash
 # 如果 live2d 已安装在虚拟环境中，可省略这行。
@@ -58,16 +58,37 @@ export LIVE2D_GL=egl
 ./start.sh --model /path/to/avatar.model3.json --task /path/to/face_landmarker.task
 ```
 
-`--doctor` 检查依赖、权重（含本地 SHA-256）和模型引用；`--check` 使用合成表情验证原生参数写入、渲染及像素响应，二者均不开启摄像头。没有明确模型时，可用 GUI 的「打开其他模型」，或把默认模型放在 `models/default/portrait.model3.json`。支持 `--default-model`、重复的 `--catalog-model`，以及 `LIVE2D_PYTHON` 自定义解释器。启动器会优先使用指定解释器或已激活的环境。
+`--doctor` 检查依赖、权重（含本地 SHA-256）和模型引用；`--check` 使用合成表情验证原生参数写入、渲染及像素响应，二者均不开启摄像头。没有明确模型时，可用 GUI 的「打开其他模型」，或把默认模型放在 `models/default/portrait.model3.json`。支持 `--default-model`、重复的 `--catalog-model`，以及 `LIVE2D_PYTHON` 自定义解释器。启动器会优先使用指定解释器或已激活的环境；也可以直接使用当前 Python 环境执行 `python main.py`（参数相同）。
+
+### 4. Windows（实验性）直接启动 main.py
+
+安装 64 位 Python 3.12 后，在 PowerShell 的仓库根目录执行。下面直接调用虚拟环境中的解释器，无需修改执行策略：
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+# 确认所用 Cubism 运行时及授权后，选择自己取得的 Windows x64 wheel；
+# 例如 live2d-py 1.1.1 的官方 PyPI 版本：
+.\.venv\Scripts\python.exe -m pip install live2d-py==1.1.1
+
+$env:LIVE2D_GL = "pygame"
+.\.venv\Scripts\python.exe main.py --model "C:\Models\avatar.model3.json" --task "C:\Models\face_landmarker.task" --doctor
+.\.venv\Scripts\python.exe main.py --model "C:\Models\avatar.model3.json" --check
+.\.venv\Scripts\python.exe main.py --model "C:\Models\avatar.model3.json" --task "C:\Models\face_landmarker.task"
+```
+
+[MediaPipe 0.10.32](https://pypi.org/project/mediapipe/0.10.32/) 与 [live2d-py 1.1.1](https://pypi.org/project/live2d-py/1.1.1/) 均提供 Windows x64 wheel。也可使用 `LIVE2D_RUNTIME` 指定授权的 Windows 兼容运行时目录；不能直接复制 Linux 的 .so 或虚拟环境。已确认当前依赖可解析，若 DLL 加载失败，检查相应运行时、Python/CPU 架构、OpenGL 驱动及官方 Visual C++ 运行库要求。启动 GUI 不需要 DISPLAY。摄像头按数字编号，默认优先 MSMF、打开失败后尝试 DirectShow；如果设备编号在后端间不同，可设置 `$env:LIVE2D_CAMERA_BACKEND = "msmf"` 或 `"dshow"` 固定后端。
 
 ## 实际使用
 
-1. 导入角色并确认模型就绪，选择 `/dev/videoN` 和正确的画面旋转角度。
+1. 导入角色并确认模型就绪，选择 Linux 的 `/dev/videoN` 或 Windows 摄像头数字编号，并设置正确的画面旋转角度。
 2. 点击「启动摄像头」，面对平时直播的方向，执行「自然脸校准」。调整镜像及增益。
 3. 视线异常时切换虹膜或自适应视线；保持头不动，分别进行向上/向下校准。更换手机角度后应重新校准。
 4. 根据模型表现选用相应口型、待机及参数固定配置；停止摄像头后可以预览合成元音。程序不进行语音识别或音频采集。
 
-### Android USB 手机摄像头
+### Android USB 手机摄像头（Linux）
+
+Windows 不提供 V4L2 一键桥接，可使用 Windows 已识别的手机虚拟摄像头，然后在面捕程序中按编号选择。
 
 需要支持摄像头输出的 [scrcpy](https://github.com/Genymobile/scrcpy)、adb、[v4l2loopback](https://github.com/v4l2loopback/v4l2loopback) 和相应内核模块。在手机上授权 USB 调试后，点击「连接手机摄像头」。程序使用前置摄像头 1280×720 / 30 FPS，经专用 `/dev/video42` 传入面捕；无视频播放窗口、无音频采集。首次缺少节点时可通过系统 polkit 授权加载模块，或手动执行：
 
@@ -91,7 +112,7 @@ http://127.0.0.1:18769/
 
 ### 本地设置
 
-遵循 XDG_CONFIG_HOME，默认 `~/.config/live2d-facecapture/`。模型历史、待机状态、条件参数固定、渲染质量、画面旋转分别保存为 JSON。自然脸/视线校准为当前采集会话状态，重新开启设备后重新校准。软件仅在用户明确按下按钮后启动摄像头/手机桥接或 OBS HTTP 服务。
+优先遵循 XDG_CONFIG_HOME；Linux 默认 `~/.config/live2d-facecapture/`，Windows 默认 `%LOCALAPPDATA%\live2d-facecapture\`。模型历史、待机状态、条件参数固定、渲染质量、画面旋转分别保存为 JSON。自然脸/视线校准为当前采集会话状态，重新开启设备后重新校准。软件仅在用户明确按下按钮后启动摄像头/手机桥接或 OBS HTTP 服务。
 
 ## 代码结构
 
@@ -121,6 +142,7 @@ facecapture/
   diagnostics.py         无摄像头自检
   model_history.py       模型候选及历史
   camera_preferences.py  摄像头画面方向记忆
+  platform_support.py    平台适配、设备编号和配置目录
 tests/                   合成数据及单元/集成测试
 docs/ARCHITECTURE.md      数据流、模块边界与扩展指南
 ```
@@ -138,7 +160,7 @@ XDG_CONFIG_HOME="$cfg" LIVE2D_PYTHON="$(command -v python)" \
   python -B -m unittest discover -v
 ```
 
-测试包括纯参数映射、校准、失跟、眨眼、独立嘴角、待机、固定条件、记忆、模型引用安全、模拟手机子进程控制、Qt 离屏窗口、进程通信、GL 色块合成渲染和本地 OBS 透明帧。真实运行时和本地权重另用上述自检命令验证，真人追踪由使用者主动开启。
+测试包括纯参数映射、校准、失跟、眨眼、独立嘴角、待机、固定条件、记忆、模型引用安全、模拟手机子进程控制、Qt 离屏窗口、进程通信、GL 色块合成渲染和本地 OBS 透明帧。真实运行时和本地权重另用上述自检命令验证，真人追踪由使用者主动开启。当前 Linux 环境 87 项测试均通过，包含 Windows 平台行为的模拟测试；Windows 原生渲染与实际摄像头仍待实机验证。
 
 ## 许可与声明
 

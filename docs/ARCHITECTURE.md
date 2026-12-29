@@ -43,7 +43,8 @@ Qt 预览画布 widgets.Stage ── 独立绿幕 OBS 窗口
 | `render.py`, `surface.py` | 单独 GL 上下文、RGBA 帧缓冲、参数写入与读回、物理、真实像素输出 |
 | `workers.py` | spawn 子进程、Pipe 和单帧共享缓存；由主进程轮询、请求和回收子进程 |
 | `gui.py`, `widgets.py` | 组织状态、参数控件、画布和用户控制。设备仅由用户按钮开启 |
-| `phone.py` | 专用 loopback 设备元数据检查、QProcess 启停、权限显式交互 |
+| `phone.py` | Linux 专用 loopback 设备元数据检查、QProcess 启停、权限显式交互；Windows 禁用该桥接 |
+| `platform_support.py` | 平台识别、摄像头编号、图形会话与配置目录策略；不开启设备 |
 | `obs_source.py` | 只发布已渲染的 RGBA，回环 HTTP，帧序号、过期清除、Host/Origin 检查 |
 | 各 `*_profile`、`*_preferences`、`model_history`、`render_quality` | 本地配置校验、原子写入、默认值与复位 |
 

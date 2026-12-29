@@ -7,6 +7,7 @@ import os
 import tempfile
 
 from .mapping import NEUTRAL
+from .platform_support import configuration_root
 
 MOTION_FIELDS = {
     "head_sway": ("头部摆动幅度", 0., 2., 1., .05, " 倍"),
@@ -56,7 +57,7 @@ def number(value):
 
 
 def config_path():
-    root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home()/".config")
+    root = configuration_root()
     return root/"live2d-facecapture"/"idle.json"
 
 

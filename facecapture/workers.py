@@ -8,6 +8,7 @@ from .camera_preferences import ROTATIONS
 from .detector import Detector, DetectorError
 from .mapping import NEUTRAL, native_width
 from .render import Renderer, SIZE
+from .platform_support import is_linux, is_windows, camera_name
 
 CONTEXT = mp.get_context("spawn")
 
@@ -22,6 +23,37 @@ def rotate_frame(cv, frame, rotation):
     return cv.rotate(frame, code)
 
 
+def camera_backends(cv):
+    """Stable platform choices; per-backend index maps may differ on Windows."""
+    if is_windows():
+        override = (os.getenv("LIVE2D_CAMERA_BACKEND") or "auto").lower()
+        require(override in ("auto", "msmf", "dshow"),
+                "LIVE2D_CAMERA_BACKEND 只支持 auto、msmf 或 dshow")
+        if override == "msmf":
+            return (cv.CAP_MSMF,)
+        if override == "dshow":
+            return (cv.CAP_DSHOW,)
+        return (cv.CAP_MSMF, cv.CAP_DSHOW)
+    return (cv.CAP_V4L2,) if is_linux() else (cv.CAP_ANY,)
+
+
+def open_camera(cv, device, cancelled):
+    """Open only the selected index, release failed handles before fallback."""
+    for index, backend in enumerate(camera_backends(cv)):
+        if index and cancelled():
+            return None
+        camera = None
+        try:
+            camera = cv.VideoCapture(device, backend)
+            if camera.isOpened():
+                return camera
+        except Exception:
+            pass
+        if camera is not None:
+            camera.release()
+    raise Problem(f"无法打开 {camera_name(device)}，请检查编号、权限和占用")
+
+
 def capture(pipe, device, task_path, rotation=0):
     require(type(device) is int and 0 <= device <= 255, "设备编号应为 0 至 255")
     require(type(rotation) is int and rotation in ROTATIONS, "摄像头旋转角度无效")
@@ -30,10 +62,12 @@ def capture(pipe, device, task_path, rotation=0):
         if pipe.poll():
             return
         cv = detector.cv2
-        camera = cv.VideoCapture(device, cv.CAP_V4L2)
+        camera = open_camera(cv, device, pipe.poll)
+        if camera is None:
+            return
         try:
-            require(camera.isOpened(), f"无法打开 /dev/video{device}，请检查编号、权限和占用")
-            camera.set(cv.CAP_PROP_BUFFERSIZE, 1)
+            if is_linux():
+                camera.set(cv.CAP_PROP_BUFFERSIZE, 1)
             camera.set(cv.CAP_PROP_FRAME_WIDTH, 640)
             camera.set(cv.CAP_PROP_FRAME_HEIGHT, 480)
             last_ms, failures = -1, 0
@@ -76,9 +110,13 @@ def render(pipe, path, buffer, size=SIZE):
 
 def _serve(pipe, function, args):
     # Native libraries may log user paths. Only forward our own diagnostics.
-    with open(os.devnull, "wb") as sink:
-        os.dup2(sink.fileno(), 1)
-        os.dup2(sink.fileno(), 2)
+    try:
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), 1)
+            os.dup2(sink.fileno(), 2)
+    except OSError:
+        # pythonw / frozen Windows apps may lack console file descriptors.
+        pass
     try:
         function(pipe, *args)
     except (EOFError, BrokenPipeError):
