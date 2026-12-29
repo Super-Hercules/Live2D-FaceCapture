@@ -1,5 +1,9 @@
 # Live2D FaceCapture
 
+简体中文 | [English](README.en.md)
+
+> **AIGC 声明：** 本项目由 Dot老师 和 GPT 6.3-Astra 辅助生成、编写与迭代，并结合人工测试、选择和反馈。不是 Live2D 官方产品。对第三方依赖及素材的许可义务不因 AI 辅助而改变。
+
 面向 Linux 的本地 Live2D 面部追踪、角色预览和 OBS 输出工具。通过普通摄像头或 Android 手机前置摄像头，使用 MediaPipe Face Landmarker 提取面部特征，并驱动用户自己的 Cubism 3 模型。
 
 **Local, Linux-first Live2D facial tracking and transparent OBS output.** No cloud face-tracking service is required.
@@ -141,5 +145,3 @@ XDG_CONFIG_HOME="$cfg" LIVE2D_PYTHON="$(command -v python)" \
 本项目原创部分采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（见[许可证上游](https://github.com/the-shop/mitnc/blob/main/versions/MITNC-1.0/LICENSE)）。NC 在此表示 NO CLAUDE，不是 NonCommercial；本许可包含针对 Anthropic 及相关排除方的条款，属于 source-available，而非 OSI 认可的开源许可证。
 
 改编自 [Live2D-Debugger](https://github.com/Super-Hercules/Live2D-Debugger) 的 OpenGL 表面代码 `facecapture/surface.py` 保留独立 MIT 许可（[LICENSE.Live2D-Debugger](LICENSE.Live2D-Debugger)）。第三方依赖、Cubism Core 和模型权重各有独立许可；详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。不要将本仓库的许可证应用于这些第三方材料。
-
-**AIGC 声明：** 本项目由 AI 辅助生成、编写与迭代，并结合人工测试、选择和反馈。不是 Live2D 官方产品。对第三方依赖及素材的许可义务不因 AI 辅助而改变。
